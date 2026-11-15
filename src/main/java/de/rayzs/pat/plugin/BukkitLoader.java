@@ -238,10 +238,15 @@ public class BukkitLoader extends JavaPlugin implements PluginLoader {
 
     @Override
     public boolean doesCommandExist(String command) {
-        if (commandsMap == null)
-            return false;
+        // Fix: registeredCommands is a one-time snapshot taken 1 tick after enable.
+        // Plugins registering commands later (e.g. BetterGUI menus) were falsely
+        // treated as "unknown command" and cancelled by custom-unknown-command.
+        // commandsMap is the live SimpleCommandMap.knownCommands reference,
+        // so it always reflects commands registered at any point in time.
+        if (commandsMap != null && commandsMap.containsKey(command.toLowerCase(java.util.Locale.ROOT)))
+            return true;
 
-        return registeredCommands.contains(command);
+        return registeredCommands != null && registeredCommands.contains(command);
     }
 
     @Override
