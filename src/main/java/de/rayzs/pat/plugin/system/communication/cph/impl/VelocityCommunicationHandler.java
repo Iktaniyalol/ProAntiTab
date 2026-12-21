@@ -6,7 +6,6 @@ import de.rayzs.pat.plugin.system.communication.cph.CommunicationPacketHandler;
 import de.rayzs.pat.utils.CommunicationPackets;
 import de.rayzs.pat.utils.hooks.LuckPermsHook;
 import de.rayzs.pat.utils.permission.PermissionPlugin;
-import de.rayzs.pat.utils.permission.PermissionUtil;
 import java.util.UUID;
 
 public class VelocityCommunicationHandler implements CommunicationPacketHandler {
@@ -19,7 +18,6 @@ public class VelocityCommunicationHandler implements CommunicationPacketHandler 
             if (incomingPacket instanceof CommunicationPackets.Backend2Proxy.AnnouncePlayerPermissionChanges packet) {
                 VelocityLoader.getServer().getScheduler().buildTask(VelocityLoader.getInstance(), task -> {
                     LuckPermsHook.forcePermissionRecalculation(packet.playerId());
-                    PermissionUtil.reloadPermissions(packet.playerId());
                 }).schedule();
             }
 
@@ -28,7 +26,6 @@ public class VelocityCommunicationHandler implements CommunicationPacketHandler 
                     for (UUID playerId : packet.playerIds()) {
                         if (Storage.getPermissionPlugin() == PermissionPlugin.LUCKPERMS) {
                             LuckPermsHook.forcePermissionRecalculation(playerId);
-                            PermissionUtil.reloadPermissions(playerId);
                         }
                     }
                 }).schedule();

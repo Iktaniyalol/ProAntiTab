@@ -15,6 +15,7 @@ import de.rayzs.pat.utils.hooks.GroupManagerHook;
 import de.rayzs.pat.utils.configuration.Configurator;
 import de.rayzs.pat.utils.configuration.updater.ConfigUpdater;
 import de.rayzs.pat.utils.message.MessageHelper;
+import de.rayzs.pat.utils.permission.PermissionPlugin;
 import de.rayzs.pat.utils.permission.PermissionUtil;
 import de.rayzs.pat.utils.hooks.ViaVersionHook;
 import de.rayzs.pat.plugin.system.communication.Communicator;
@@ -137,6 +138,10 @@ public class BukkitLoader extends JavaPlugin implements PluginLoader {
             }
         }
 
+        if (Storage.getPermissionPlugin() != PermissionPlugin.NONE && !Bukkit.getOnlinePlayers().isEmpty()) {
+            Storage.getLoader().updateCommands();
+        }
+
         if (getServer().getPluginManager().getPlugin("ViaVersion") != null) {
             ViaVersionHook.initialize();
         }
@@ -229,6 +234,12 @@ public class BukkitLoader extends JavaPlugin implements PluginLoader {
             Objects.requireNonNull(player);
             bukkitAntiTabListener.updateCommands(player);
         }
+    }
+
+    @Override
+    public void runSync(Runnable runnable, UUID playerId) {
+        final Player player = playerId == null ? null : Bukkit.getPlayer(playerId);
+        PATScheduler.execute(runnable, player);
     }
 
     @Override

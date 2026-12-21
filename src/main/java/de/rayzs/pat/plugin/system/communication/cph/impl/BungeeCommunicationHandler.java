@@ -6,7 +6,6 @@ import de.rayzs.pat.plugin.system.communication.cph.CommunicationPacketHandler;
 import de.rayzs.pat.utils.CommunicationPackets;
 import de.rayzs.pat.utils.hooks.LuckPermsHook;
 import de.rayzs.pat.utils.permission.PermissionPlugin;
-import de.rayzs.pat.utils.permission.PermissionUtil;
 import net.md_5.bungee.api.ProxyServer;
 import java.util.UUID;
 
@@ -20,7 +19,6 @@ public class BungeeCommunicationHandler implements CommunicationPacketHandler {
             if (incomingPacket instanceof CommunicationPackets.Backend2Proxy.AnnouncePlayerPermissionChanges packet) {
                 ProxyServer.getInstance().getScheduler().runAsync(BungeeLoader.getPlugin(), () -> {
                     LuckPermsHook.forcePermissionRecalculation(packet.playerId());
-                    PermissionUtil.reloadPermissions(packet.playerId());
                 });
 
                 return;
@@ -30,7 +28,6 @@ public class BungeeCommunicationHandler implements CommunicationPacketHandler {
                 ProxyServer.getInstance().getScheduler().runAsync(BungeeLoader.getPlugin(), () -> {
                     for (UUID playerId : packet.playerIds()) {
                         LuckPermsHook.forcePermissionRecalculation(playerId);
-                        PermissionUtil.reloadPermissions(playerId);
                     }
                 });
             }

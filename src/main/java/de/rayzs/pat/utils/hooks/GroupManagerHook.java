@@ -46,8 +46,6 @@ public class GroupManagerHook implements Listener {
         handler.getAllPlayersPermissions(player.getName()).stream()
                 .filter(permission -> permission.startsWith("proantitab."))
                 .forEach(permission -> PermissionUtil.setPermission(uuid, permission, true));
-
-        Storage.getLoader().updateCommands(sender);
     }
 
     private static class GroupManagerListener implements Listener {
@@ -55,18 +53,30 @@ public class GroupManagerHook implements Listener {
         @EventHandler
         public void onGMUser(GMUserEvent event) {
             PATScheduler.createScheduler(() -> {
-                PermissionUtil.reloadPermissions(event.getUser().getBukkitPlayer().getUniqueId());
+                final UUID uuid = event.getUser().getBukkitPlayer().getUniqueId();
+                PermissionUtil.reloadPermissions(uuid);
+
+                final CommandSender sender = CommandSender.from(uuid);
+                if (sender != null) {
+                    Storage.getLoader().updateCommands(sender);
+                }
             }, 10);
         }
 
         @EventHandler
         public void onGMGroup(GMGroupEvent event) {
-            PATScheduler.createScheduler(PermissionUtil::reloadPermissions, 10);
+            PATScheduler.createScheduler(() -> {
+                PermissionUtil.reloadPermissions();
+                Storage.getLoader().updateCommands();
+            }, 10);
         }
 
         @EventHandler
         public void onGMSystem(GMSystemEvent event) {
-            PATScheduler.createScheduler(PermissionUtil::reloadPermissions, 10);
+            PATScheduler.createScheduler(() -> {
+                PermissionUtil.reloadPermissions();
+                Storage.getLoader().updateCommands();
+            }, 10);
         }
     }
 }

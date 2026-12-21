@@ -31,6 +31,8 @@ public interface PluginLoader {
      */
     void updateCommands(CommandSender sender);
 
+    void runSync(Runnable runnable, UUID playerId);
+
     HashMap<String, CommandsCache> getPerServerCommandsCacheMap();
     CommandsCache getBukkitCommandsCacheMap();
 

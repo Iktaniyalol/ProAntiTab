@@ -1,18 +1,19 @@
 package de.rayzs.pat.utils.permission;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 public class PermissionMap {
 
     private final UUID uuid;
-    private final HashMap<String, Boolean> permissionMap = new HashMap<>();
+    private final ConcurrentHashMap<String, Boolean> permissionMap = new ConcurrentHashMap<>();
 
     public PermissionMap(UUID uuid) {
         this.uuid = uuid;
     }
 
-    public void remove(String permission) {
+    public synchronized void remove(String permission) {
         permissionMap.remove(permission);
     }
 
@@ -24,15 +25,15 @@ public class PermissionMap {
         return permissionMap.keySet().stream().filter(permissionMap::get).collect(Collectors.toSet());
     }
 
-    public void clear() {
+    public synchronized void clear() {
         permissionMap.clear();
     }
 
-    public void setState(String permission, boolean permitted) {
+    public synchronized void setState(String permission, boolean permitted) {
         permissionMap.put(permission, permitted);
     }
 
-    public void setStateIfEmpty(String permission, boolean permitted) {
+    public synchronized void setStateIfEmpty(String permission, boolean permitted) {
         permissionMap.putIfAbsent(permission, permitted);
     }
 

@@ -172,6 +172,9 @@ public class Storage {
 
         GroupManager.clearAllGroups();
         GroupManager.initialize();
+        if (backend && SubArgument.get() != null) {
+            SubArgument.get().updateDefaultArguments();
+        }
 
         if (!proxy) {
             Communicator.get().reload();
@@ -198,6 +201,10 @@ public class Storage {
     }
 
     public static void handleChange(String server) {
+
+        if (server == null && SubArgument.get() != null) {
+            SubArgument.get().updateDefaultArguments();
+        }
 
         if (Reflection.isProxyServer()) {
 

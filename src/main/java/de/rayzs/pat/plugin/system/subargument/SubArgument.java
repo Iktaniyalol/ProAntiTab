@@ -10,9 +10,10 @@ import de.rayzs.pat.utils.NumberUtils;
 import de.rayzs.pat.utils.sender.CommandSender;
 import de.rayzs.pat.plugin.system.subargument.argument.Arguments;
 
-import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 public class SubArgument {
 
@@ -32,7 +33,8 @@ public class SubArgument {
     }
 
 
-    private final HashMap<UUID, Arguments> cachedPlayerArgument = new HashMap<>();
+    private final ArgumentCache cachedPlayerArgument = new ArgumentCache();
+    private volatile Arguments defaultArguments = new Arguments();
     private List<String> cachedPlayerNames, cachedOnlinePlayers;
 
     private final CommandNodeHandler commandNodeHandler;
@@ -69,9 +71,33 @@ public class SubArgument {
     }
 
     public Arguments getPlayerArgument(CommandSender sender) {
-        return cachedPlayerArgument.getOrDefault(sender.getUniqueId(), Arguments.get());
+        final Arguments arguments = cachedPlayerArgument.get(sender.getUniqueId());
+        return arguments == null ? defaultArguments : arguments;
     }
 
+    public Arguments updatePlayerArguments(
+            final CommandSender sender,
+            final Set<String> commands,
+            final Set<String> serverCommands,
+            final Set<String> groupCommands,
+            final boolean turn,
+            final boolean proxy,
+            final Supplier<Arguments> builder
+    ) {
+        return cachedPlayerArgument.getOrBuild(
+                sender.getUniqueId(),
+                commands,
+                serverCommands,
+                groupCommands,
+                turn,
+                proxy,
+                builder
+        );
+    }
+
+    public void removePlayerArguments(UUID uuid) {
+        cachedPlayerArgument.remove(uuid);
+    }
 
     // Updates the cached player names.
     // Those are cached for the replacePlaceholders method so
@@ -82,14 +108,13 @@ public class SubArgument {
     }
 
     public void updateDefaultArguments() {
-        Arguments.get().clearArguments();
+        final Arguments next = new Arguments();
 
         Storage.Blacklist.getBlacklist().getCommands().stream()
                 .filter(command -> command.contains(" "))
-                .forEach(command -> {
-                    Arguments.get().buildArgumentStacks(command);
-                });
+                .forEach(next::buildArgumentStacks);
 
+        defaultArguments = next;
         cachedPlayerArgument.clear();
     }
 

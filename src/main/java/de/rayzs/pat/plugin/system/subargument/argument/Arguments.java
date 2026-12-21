@@ -13,7 +13,7 @@ public class Arguments {
     }
 
 
-    private Arguments() {}
+    public Arguments() {}
 
     public final ArgumentSource CHAT_ARGUMENTS = new ArgumentSource();
     public final ArgumentSource TAB_ARGUMENTS = new ArgumentSource();

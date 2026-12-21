@@ -16,38 +16,43 @@ public class UpdateArgumentsHandler extends SubArgumentHandler {
     }
 
     public void updatePlayerArguments(CommandSender sender, HashSet<String> commands, HashSet<String> serverCommands, HashSet<String> groupCommands) {
-        final Arguments arguments = getInstance().getPlayerArgument(sender);
+        final boolean turn = Storage.ConfigSections.Settings.TURN_BLACKLIST_TO_WHITELIST.ENABLED;
+        final boolean proxy = Reflection.isProxyServer();
 
-        arguments.clearArguments();
+        getInstance().updatePlayerArguments(sender, commands, serverCommands, groupCommands, turn, proxy, () -> {
+            final Arguments arguments = new Arguments();
 
-        if (Storage.ConfigSections.Settings.TURN_BLACKLIST_TO_WHITELIST.ENABLED) {
-            for (String command : commands) {
-                arguments.buildArgumentStacks(command);
-            }
-
-            for (String groupCommand : groupCommands) {
-                arguments.buildArgumentStacks(groupCommand);
-            }
-
-        } else {
-            if (Reflection.isProxyServer()) {
-                serverCommands.removeIf(groupCommands::contains);
-
-                for (String command : serverCommands) {
+            if (turn) {
+                for (String command : commands) {
                     arguments.buildArgumentStacks(command);
+                }
+
+                for (String groupCommand : groupCommands) {
+                    arguments.buildArgumentStacks(groupCommand);
                 }
 
             } else {
+                if (proxy) {
+                    for (String command : serverCommands) {
+                        if (groupCommands.contains(command)) continue;
 
-                for (String command : commands) {
-                    if (groupCommands.contains(command)) continue;
+                        arguments.buildArgumentStacks(command);
+                    }
 
-                    arguments.buildArgumentStacks(command);
+                } else {
+
+                    for (String command : commands) {
+                        if (groupCommands.contains(command)) continue;
+
+                        arguments.buildArgumentStacks(command);
+                    }
+
                 }
 
             }
 
-        }
+            return arguments;
+        });
 
     }
 }

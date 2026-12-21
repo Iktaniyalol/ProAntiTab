@@ -1,6 +1,8 @@
 package de.rayzs.pat.utils.permission;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import de.rayzs.pat.api.storage.Storage;
 import de.rayzs.pat.utils.Reflection;
@@ -11,10 +13,13 @@ import de.rayzs.pat.utils.hooks.LuckPermsHook;
 
 public class PermissionUtil {
 
-    private static final HashMap<UUID, PermissionMap> MAP = new HashMap<>();
+    private static final ConcurrentHashMap<UUID, PermissionMap> MAP = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<UUID, Long> VERSIONS = new ConcurrentHashMap<>();
+    private static final AtomicLong VERSION_SEQUENCE = new AtomicLong();
 
     public static void resetPermissions() {
-        MAP.forEach((key, value) -> value.clear());
+        MAP.clear();
+        VERSIONS.clear();
     }
 
     public static void reloadPermissions() {
@@ -22,18 +27,42 @@ public class PermissionUtil {
         uuids.forEach(PermissionUtil::reloadPermissions);
     }
 
+    public static long beginPermissionReload(UUID uuid) {
+        if (uuid == null) {
+            return 0L;
+        }
+
+        final long version = VERSION_SEQUENCE.incrementAndGet();
+        VERSIONS.put(uuid, version);
+        MAP.remove(uuid);
+        return version;
+    }
+
+    public static long getPermissionVersion(UUID uuid) {
+        if (uuid == null) {
+            return 0L;
+        }
+
+        final Long version = VERSIONS.get(uuid);
+        return version == null ? 0L : version;
+    }
+
     public static void reloadPermissions(UUID uuid) {
         if (uuid == null) {
             return;
         }
 
-        resetPermissions(uuid);
-        setPlayerPermissions(uuid);
+        final long version = beginPermissionReload(uuid);
+        setPlayerPermissions(uuid, version);
     }
 
     public static void reloadPermissions(CommandSender sender) {
-        resetPermissions(sender.getUniqueId());
-        setPlayerPermissions(sender);
+        if (sender == null) {
+            return;
+        }
+
+        final long version = beginPermissionReload(sender.getUniqueId());
+        setPlayerPermissions(sender, version);
     }
 
     public static String getPermissionsAsString(UUID uuid) {
@@ -60,8 +89,12 @@ public class PermissionUtil {
     }
 
     public static void setPlayerPermissions(CommandSender sender) {
+        setPlayerPermissions(sender, getPermissionVersion(sender.getUniqueId()));
+    }
+
+    private static void setPlayerPermissions(CommandSender sender, long version) {
         if (Storage.getPermissionPlugin() == PermissionPlugin.LUCKPERMS) {
-            LuckPermsHook.setPermissions(sender.getUniqueId());
+            LuckPermsHook.setPermissions(sender.getUniqueId(), version);
         } else if (Storage.getPermissionPlugin() == PermissionPlugin.GROUPMANAGER) {
             GroupManagerHook.setPermissions(sender.getUniqueId());
         } else {
@@ -71,8 +104,12 @@ public class PermissionUtil {
     }
 
     public static void setPlayerPermissions(UUID uuid) {
+        setPlayerPermissions(uuid, getPermissionVersion(uuid));
+    }
+
+    private static void setPlayerPermissions(UUID uuid, long version) {
         if (Storage.getPermissionPlugin() == PermissionPlugin.LUCKPERMS) {
-            LuckPermsHook.setPermissions(uuid);
+            LuckPermsHook.setPermissions(uuid, version);
         } else if (Storage.getPermissionPlugin() == PermissionPlugin.GROUPMANAGER) {
             GroupManagerHook.setPermissions(uuid);
         } else {
@@ -85,24 +122,29 @@ public class PermissionUtil {
     }
 
     public static void resetPermissions(UUID uuid) {
-        if (!MAP.containsKey(uuid))
+        if (uuid == null) {
             return;
+        }
 
-        MAP.get(uuid).clear();
+        MAP.remove(uuid);
+        VERSIONS.remove(uuid);
     }
 
     public static void setPermission(UUID uuid, String permission, boolean permitted) {
-        PermissionMap permissionMap = MAP.get(uuid);
-
-        if(permissionMap == null) {
-            permissionMap = new PermissionMap(uuid);
-            MAP.put(uuid, permissionMap);
+        if (uuid == null || permission == null || permission.isEmpty()) {
+            return;
         }
 
+        final PermissionMap permissionMap = MAP.computeIfAbsent(uuid, PermissionMap::new);
 
+        synchronized (permissionMap) {
+            applyPermission(permissionMap, permission, permitted);
+        }
+    }
+
+    private static void applyPermission(PermissionMap permissionMap, String permission, boolean permitted) {
         final boolean isNegatedPermission = permission.charAt(0) == '-';
 
-        // Ignore because set permission is negated.
         if (!isNegatedPermission && permissionMap.isPermitted("-" + permission)) {
             return;
         }
@@ -117,6 +159,34 @@ public class PermissionUtil {
         }
 
         permissionMap.setState(permission, permitted);
+    }
+
+    public static boolean applyPermissions(UUID uuid, long version, Map<String, Boolean> permissions) {
+        if (uuid == null || permissions == null) {
+            return false;
+        }
+
+        final PermissionMap next = new PermissionMap(uuid);
+        permissions.forEach((permission, permitted) -> {
+            if (permission == null || permission.isEmpty()) {
+                return;
+            }
+
+            applyPermission(next, permission, permitted);
+        });
+
+        final boolean[] applied = {false};
+        MAP.compute(uuid, (key, existing) -> {
+            final long currentVersion = getPermissionVersion(uuid);
+            if (currentVersion != version) {
+                return existing;
+            }
+
+            applied[0] = true;
+            return next;
+        });
+
+        return applied[0];
     }
 
     public static boolean hasPermission(final Object targetObj, final String permission, final boolean isOperator) {
@@ -163,27 +233,30 @@ public class PermissionUtil {
             uuid = sender.getUniqueId();
         }
 
-        permissionMap = MAP.get(uuid);
-
-        if (permissionMap == null) {
-            permissionMap = new PermissionMap(uuid);
-            MAP.put(uuid, permissionMap);
-        }
+        permissionMap = MAP.computeIfAbsent(uuid, PermissionMap::new);
 
         if (sender != null) {
 
             if (Storage.getPermissionPlugin() != PermissionPlugin.LUCKPERMS) {
 
-                if (!permissionMap.hasPermissionState("*"))
-                    permissionMap.setState("*", sender.hasPermission("*"));
+                synchronized (permissionMap) {
+                    if (!permissionMap.hasPermissionState("*"))
+                        permissionMap.setState("*", sender.hasPermission("*"));
 
-                if (!permissionMap.hasPermissionState("proantitab.*"))
-                    permissionMap.setState("proantitab.*", sender.hasPermission("proantitab.*"));
+                    if (!permissionMap.hasPermissionState("proantitab.*"))
+                        permissionMap.setState("proantitab.*", sender.hasPermission("proantitab.*"));
 
-                if (!permissionMap.hasPermissionState("proantitab." + permission))
-                    permissionMap.setState("proantitab." + permission, sender.hasPermission("proantitab." + permission));
+                    if (!permissionMap.hasPermissionState("proantitab." + permission))
+                        permissionMap.setState("proantitab." + permission, sender.hasPermission("proantitab." + permission));
+                }
 
             }
+        }
+
+        if (permissionMap.isPermitted("-*")
+                || permissionMap.isPermitted("-proantitab.*")
+                || permissionMap.isPermitted("-proantitab." + permission)) {
+            return false;
         }
 
         return permissionMap.isPermitted("*")

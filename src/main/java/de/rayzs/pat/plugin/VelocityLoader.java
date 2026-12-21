@@ -146,6 +146,11 @@ public class VelocityLoader implements PluginLoader {
     }
 
     @Override
+    public void runSync(Runnable runnable, UUID playerId) {
+        server.getScheduler().buildTask(this, runnable).schedule();
+    }
+
+    @Override
     public void handleReload() {}
 
     @Override

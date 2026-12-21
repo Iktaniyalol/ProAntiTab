@@ -146,6 +146,11 @@ public class BungeeLoader extends Plugin implements PluginLoader {
     }
 
     @Override
+    public void runSync(Runnable runnable, UUID playerId) {
+        ProxyServer.getInstance().getScheduler().schedule(this, runnable, 0L, TimeUnit.MILLISECONDS);
+    }
+
+    @Override
     public void handleReload() {
         BungeePacketAnalyzer.loadProxyCommands();
     }

@@ -14,6 +14,7 @@ import de.rayzs.pat.utils.permission.PermissionUtil;
 import de.rayzs.pat.api.storage.Storage;
 import de.rayzs.pat.utils.scheduler.PATScheduler;
 import de.rayzs.pat.utils.sender.CommandSender;
+import de.rayzs.pat.utils.hooks.LuckPermsHook;
 import org.bukkit.event.player.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -37,6 +38,10 @@ public class BukkitPlayerListener implements Listener {
 
         CustomServerBrand.get().preparePlayer(player);
         PermissionUtil.reloadPermissions(sender);
+
+        if (Storage.getPermissionPlugin() != PermissionPlugin.LUCKPERMS || LuckPermsHook.hasCachedUser(player.getUniqueId())) {
+            Storage.getLoader().updateCommands(sender);
+        }
 
         if (CustomServerBrand.get().isEnabled()) {
             CustomServerBrand.get().sendBrandToPlayer(player);
@@ -101,6 +106,7 @@ public class BukkitPlayerListener implements Listener {
 
         BukkitPacketAnalyzer.uninject(player.getUniqueId());
         PermissionUtil.resetPermissions(player.getUniqueId());
+        SubArgument.get().removePlayerArguments(player.getUniqueId());
     }
 
     @EventHandler (priority = EventPriority.LOWEST)

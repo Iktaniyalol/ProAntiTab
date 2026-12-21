@@ -115,6 +115,7 @@ public class VelocityConnectionListener {
         SubArgument.get().updateCachedPlayerNames();
 
         PermissionUtil.resetPermissions(player.getUniqueId());
+        SubArgument.get().removePlayerArguments(player.getUniqueId());
         VelocityPacketAnalyzer.uninject(player);
     }
 }
